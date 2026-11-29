@@ -29,9 +29,19 @@ Dos piezas:
 - Cuenta de Claude con **artefactos con base de datos** (herramienta `Artifact` y `ArtifactData` disponibles en Claude Code o en la app de escritorio de Claude).
 - Python 3 (solo para armar el HTML; sin dependencias).
 
-## Instalación (3 pasos)
+## Instalación con tu agente (lo más fácil)
 
-1. **Arma y publica el tablero.** En una sesión de Claude Code abierta en esta carpeta:
+Abre Claude Code en una carpeta vacía y pégale esto:
+
+> Clona https://github.com/DMansOS/claude-code-qa-tracker, lee su `CLAUDE.md` y haz la instalación: arma el tablero, publícalo como artefacto y dime qué debo subir yo a mi cuenta.
+
+El agente clona el repo, arma el HTML, publica el artefacto con la base de datos y te da el enlace. Lo único que haces tú es subir el ZIP de la skill (paso 2 de abajo), porque eso no lo puede hacer el agente.
+
+## Instalación a mano (3 pasos)
+
+Primero clona el repo: `git clone https://github.com/DMansOS/claude-code-qa-tracker` y abre Claude Code dentro de esa carpeta.
+
+1. **Arma y publica el tablero.** En esa sesión:
 
    > Arma el QA Tracker con `python armar.py` y publica `dist/publicar.html` como artefacto con las capacidades que indica `CLAUDE.md` (base de datos donde solo tú escribes).
 
