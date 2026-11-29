@@ -16,6 +16,7 @@ var Tablero = (function () {
     desarrollo: [["descripcion", "Descripción", "textarea"], ["partes", "Partes (una por línea)", "textarea"], ["referencia", "Referencia (wiki o plan)", "input"]]
   };
   const LIMITE_POR_COMENZAR = 5;
+  const VERSION = "v6";   // = número de versión publicada del artefacto; subirlo en cada publicación
 
   function h(tag, attrs, hijos) {
     const e = document.createElement(tag);
@@ -271,7 +272,7 @@ var Tablero = (function () {
     function textoGuardado() {
       if (hayError || tardio) return "Sin conexión · datos posiblemente desactualizados";
       if (!ultima) return "Conectando…";
-      return "Guardado en tu cuenta de Claude · actualizado " + QA.hace(ultima, ahora()) + (desdeCache ? " · sin conexión" : "");
+      return "Guardado en tu cuenta de Claude · actualizado " + QA.hace(ultima, ahora()) + (desdeCache ? " · sin conexión" : "") + " · " + VERSION;
     }
     function encabezado() {
       const modo = on(h("button", { type: "button", class: "modo" }, oscuro ? "☀️ Modo claro" : "🌙 Modo oscuro"), "click", function () {
