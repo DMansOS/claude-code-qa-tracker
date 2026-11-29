@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dev — SIE7E QA Tracker</title>
+<link rel="stylesheet" href="../src/estilos.css">
+<style>body { margin: 0; background: #e9edf2; }</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="../src/logica.js"></script>
+<script src="mock-db.js"></script>
+<script src="../src/datos.js"></script>
+<script src="../src/tablero.js"></script>
+<script>
+  // Datos inventados: 4 tipos y 5 estados. Ahora fijo para que se vea siempre igual.
+  const AHORA = "2026-11-29T15:00:00Z";
+  const hace = (min) => new Date(Date.parse(AHORA) - min * 60000).toISOString();
+  const T = {
+    probar: { donde: "Vehículos › abrir uno › pestaña Costos", pasos: ["Abre un vehículo", "Entra a la pestaña Costos", "Mira el precio de reposición", "Cambia el costo y guarda"], esperado: "El precio de reposición se actualiza al guardar", version: "1.4.0" },
+    entender: { que_hace: "Resta de la factura original el monto devuelto.", como_se_usa: "Contabilidad › Facturas › Nota de crédito parcial.", ejemplo: "Factura de 100 y devolución de 30 deja saldo de 70." },
+    evaluar: { pedido: "Que el cliente se entere cuando un respaldo falle.", hecho: "Se envía un correo y un mensaje de Telegram." },
+    desarrollo: { descripcion: "Reportes de ventas por sucursal.", partes: [{ nombre: "Modelo", hecha: true }, { nombre: "Vistas", hecha: true }, { nombre: "Filtros", hecha: true }, { nombre: "Gráfico", hecha: false }, { nombre: "PDF", hecha: false }, { nombre: "Permisos", hecha: false }, { nombre: "Manual", hecha: false }], referencia: "docs/reportes.md" }
+  };
+  function tarjeta(n, proyecto, titulo, tipo, estado, min, extra) {
+    const t = QA.nuevaTarjeta({ numero: n, proyecto, titulo, tipo, estado, detalle: T[tipo], quien: "claude", ahora: hace(min) });
+    return Object.assign(t, extra || {});
+  }
+  const lista = [
+    tarjeta(1, "MiApp", "Precio de reposición en la ficha del vehículo", "probar", "te_toca", 5760),
+    tarjeta(2, "Facturación PA", "¿Cómo se usa la nota de crédito parcial?", "entender", "te_toca", 2880),
+    tarjeta(3, "Cloud Backup", "El aviso de respaldo fallido, ¿sirve para el cliente?", "evaluar", "te_toca", 1440),
+    tarjeta(4, "MiApp", "Dashboard: el filtro por sucursal no cambia los totales", "probar", "para_corregir", 3000, { correccion: { motivo: "falla", nota: "solo cambia la lista" } }),
+    tarjeta(5, "Cloud Backup", "Mensaje de bienvenida del instalador", "evaluar", "para_corregir", 4000, { correccion: { motivo: "cambiar", nota: "más corto, sin tecnicismos" } }),
+    tarjeta(6, "MiApp", "Paquete de Reportes", "desarrollo", "en_curso", 60),
+    tarjeta(7, "Web SIE7E", "SSL strict del sitio", "desarrollo", "por_comenzar", 9000, { bloqueada: { motivo: "espera acceso a Cloudflare", desde: hace(100) } }),
+    tarjeta(8, "Facturación PA", "Logo en el encabezado de facturas", "probar", "lista", 5000, { lista_en: hace(4000) })
+  ];
+  const semilla = {};
+  lista.forEach((t) => { semilla["tarjetas/" + t.id] = t; });
+  semilla["meta/contador"] = { siguiente: 9 };
+
+  Tablero.iniciar(document.getElementById("app"), Datos.crear(MockDB.crear(semilla), { ahora: () => AHORA }), {
+    ahora: () => AHORA,
+    copiar: (texto) => navigator.clipboard ? navigator.clipboard.writeText(texto) : Promise.resolve()
+  });
+</script>
+</body>
+</html>

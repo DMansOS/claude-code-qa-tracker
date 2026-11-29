@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIE7E QA Tracker</title>
+<style>
+/*ESTILOS*/
+html, body { margin: 0; background: #F3F6FA; }
+body:has(#app.oscuro) { background: #0f141b; }
+#app { min-height: calc(100vh - 56px); }
+.pie { text-align: center; padding: 18px 14px 22px; background: #F3F6FA; }
+.pie img { height: 28px; }
+.pie .oscuro-img { display: none; }
+#app.oscuro ~ .pie { background: #0f141b; }
+#app.oscuro ~ .pie .claro-img { display: none; }
+#app.oscuro ~ .pie .oscuro-img { display: inline; }
+.sin-sesion { font-family: "Segoe UI", system-ui, sans-serif; color: #172B3A; text-align: center; padding: 80px 20px; font-size: 16px; }
+.instalar { position: fixed; right: 16px; bottom: 16px; z-index: 10; font: 600 14px "Segoe UI", system-ui, sans-serif;
+  background: #00BFAE; color: #0A2540; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; box-shadow: 0 4px 14px rgba(10,37,64,.25); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<footer class="pie">
+  <img class="claro-img" src="{{POWERED}}" alt="Powered by SIE7E Consultech">
+  <img class="oscuro-img" src="{{POWERED_B}}" alt="Powered by SIE7E Consultech">
+</footer>
+
+<script>
+/*LOGICA*/
+</script>
+<script>
+/*DATOS*/
+</script>
+<script>
+/*TABLERO*/
+</script>
+<script>
+/*ICONO*/
+</script>
+<script type="module">
+const app = document.querySelector("#app");
+
+function sinSesion() {
+  app.textContent = "";
+  const p = document.createElement("p");
+  p.className = "sin-sesion";
+  p.textContent = "Abre este tablero con tu sesión de Claude iniciada.";
+  app.appendChild(p);
+}
+
+async function arrancar() {
+  if (typeof claude === "undefined" || !claude.use) { sinSesion(); return; }
+  const [db, user, desktop] = await Promise.all(["db", "user", "desktop"].map((n) => claude.use(n)));
+  if (!db) { sinSesion(); return; }
+
+  try { if (desktop?.app) desktop.app.dock.setIcon(Icono.dibujar()).catch(() => {}); } catch (e) { /* el icono no es esencial */ }
+  try {
+    if (desktop?.install && (await desktop.install.state()) === "available") {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "instalar";
+      b.textContent = "Instalar como app";
+      b.addEventListener("click", async () => {
+        try { await desktop.install.request(); b.remove(); } catch (e) { /* el usuario canceló */ }
+      });
+      document.body.appendChild(b);
+    }
+  } catch (e) { /* instalar no es esencial */ }
+
+  Tablero.iniciar(app, Datos.crear(db), {
+    ahora: () => new Date().toISOString(),
+    copiar: (t) => navigator.clipboard.writeText(t)
+  });
+}
+
+arrancar().catch(sinSesion);
+</script>
+</body>
+</html>

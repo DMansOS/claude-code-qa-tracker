@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pruebas — SIE7E QA Tracker</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; color: #0A2540; }
+  #resultado { font-size: 22px; font-weight: 700; }
+  #resultado.ok { color: #00897B; }
+  #resultado.mal { color: #C62828; }
+  #detalle li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>Pruebas</h1>
+<div id="resultado">Corriendo…</div>
+<ul id="detalle"></ul>
+
+<script src="../src/logica.js"></script>
+<script src="../dev/mock-db.js"></script>
+<script src="../src/datos.js"></script>
+<script src="../src/tablero.js"></script>
+<script src="mini-test.js"></script>
+<script src="logica.test.js"></script>
+<script src="datos.test.js"></script>
+<script src="tablero.test.js"></script>
+<script>correr();</script>
+</body>
+</html>
