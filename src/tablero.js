@@ -38,6 +38,7 @@ var Tablero = (function () {
     opciones = opciones || {};
     const ahora = opciones.ahora || function () { return new Date().toISOString(); };
     const plazoMs = opciones.plazoCargaMs === undefined ? 10000 : opciones.plazoCargaMs;
+    const refrescoMs = opciones.refrescoMs === undefined ? 30000 : opciones.refrescoMs;
     const copiarTexto = opciones.copiar || function (t) {
       return navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error("sin portapapeles"));
     };
@@ -372,6 +373,34 @@ var Tablero = (function () {
         tras(8000, function () { if (typeof cancelar === "function") cancelar(); suscribir(); });
       });
     }
+    // Red de seguridad: si la suscripción en vivo se durmió (equipo suspendido, segundo plano, red caída
+    // sin aviso), una lectura directa lo detecta, refresca la pantalla y abre otra suscripción.
+    let leyendo = false;
+    function refrescar() {
+      if (detenido || leyendo || tarjetas === null || typeof datos.leer !== "function") return;
+      leyendo = true;
+      datos.leer().then(function (lista) {
+        leyendo = false;
+        if (detenido) return;
+        if (JSON.stringify(lista) !== JSON.stringify(tarjetas)) {
+          if (typeof cancelar === "function") cancelar();
+          tarjetas = lista; ultima = ahora(); hayError = false; desdeCache = false;
+          render();
+          suscribir();
+        }
+      }, function () { leyendo = false; /* sin red: se reintenta en el próximo aviso */ });
+    }
+    function alVolver() { if (typeof document === "undefined" || !document.hidden) refrescar(); }
+    function latido() {
+      if (detenido) return;
+      alVolver();
+      tras(refrescoMs, latido);
+    }
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alVolver);
+    window.addEventListener("online", alVolver);
+    if (refrescoMs > 0) tras(refrescoMs, latido);
+
     suscribir();
     if (plazoMs > 0) tras(plazoMs, function () { if (tarjetas === null) { tardio = true; render(); } });
     render();
@@ -379,6 +408,9 @@ var Tablero = (function () {
     return {
       detener: function () {
         detenido = true;
+        document.removeEventListener("visibilitychange", alVolver);
+        window.removeEventListener("focus", alVolver);
+        window.removeEventListener("online", alVolver);
         if (typeof cancelar === "function") cancelar();
         temporizadores.forEach(clearTimeout);
         temporizadores.clear();

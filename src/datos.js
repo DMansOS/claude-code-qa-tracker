@@ -5,17 +5,26 @@ var Datos = (function () {
     const ahoraIso = opciones.ahora || function () { return new Date().toISOString(); };
     const MAX_INTENTOS = 25;
 
+    function aLista(snap) {
+      const lista = [];
+      snap.docs.forEach(function (d) {
+        const data = d.data();
+        // Un documento vacío (lo deja una reserva a medias) no es una tarjeta.
+        if (!data || (!data.titulo && !data.proyecto && !data.estado)) return;
+        lista.push(Object.assign({ id: d.id }, data));
+      });
+      return lista;
+    }
+
     function escuchar(alCambiar, alError) {
       return db.collection("tarjetas").onSnapshot(function (snap) {
-        const lista = [];
-        snap.docs.forEach(function (d) {
-          const data = d.data();
-          // Un documento vacío (lo deja una reserva a medias) no es una tarjeta.
-          if (!data || (!data.titulo && !data.proyecto && !data.estado)) return;
-          lista.push(Object.assign({ id: d.id }, data));
-        });
-        alCambiar(lista, { fromCache: !!(snap.metadata && snap.metadata.fromCache) });
+        alCambiar(aLista(snap), { fromCache: !!(snap.metadata && snap.metadata.fromCache) });
       }, alError);
+    }
+
+    // Lectura única: sirve para comprobar que la suscripción en vivo no se quedó dormida.
+    function leer() {
+      return db.collection("tarjetas").get().then(aLista);
     }
 
     // Solo los campos que cambian y las entradas nuevas de `eventos`; `update` las mezcla
@@ -77,7 +86,7 @@ var Datos = (function () {
       throw new Error("Otra alta en curso, intenta de nuevo");
     }
 
-    return { escuchar, aplicar, alta };
+    return { escuchar, leer, aplicar, alta };
   }
   return { crear };
 })();

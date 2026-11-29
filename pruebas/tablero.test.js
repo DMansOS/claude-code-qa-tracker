@@ -185,3 +185,50 @@ prueba("una tarjeta con origen muestra de qué tarjeta viene", async () => {
     igual(raiz.querySelector('[data-tarjeta="QA-2"]').textContent.indexOf("de QA-1") >= 0, true);
   });
 });
+
+// Suscripción que entrega los datos iniciales y luego se queda sorda (equipo suspendido, red caída sin aviso).
+function dbSordo(real) {
+  return {
+    doc: real.doc,
+    collection: function (r) {
+      const c = real.collection(r);
+      return Object.assign({}, c, {
+        onSnapshot: function (next, err) {
+          let n = 0;
+          return c.onSnapshot(function (s) { if (n++ === 0) next(s); }, err);
+        }
+      });
+    }
+  };
+}
+async function conTableroSordo(opciones, fn) {
+  const real = MockDB.crear(semillaDe([tarjetaT(1, "MiApp", "probar", "te_toca")]));
+  const raiz = document.createElement("div");
+  raiz.style.display = "none";
+  document.body.appendChild(raiz);
+  const t = Tablero.iniciar(raiz, Datos.crear(dbSordo(real), { ahora: () => AHORA_T, esperaMs: 5 }), Object.assign({ ahora: () => AHORA_T }, opciones));
+  try {
+    await espera(30);
+    igual(!!raiz.querySelector('[data-tarjeta="QA-1"]'), true, "carga inicial");
+    await real.doc("tarjetas/QA-2").set(tarjetaT(2, "MiApp", "probar", "te_toca"));
+    await fn({ raiz });
+  } finally { t.detener(); raiz.remove(); }
+}
+
+prueba("foco 6: suscripción sorda → la relectura periódica muestra la tarjeta nueva", async () => {
+  await conTableroSordo({ refrescoMs: 20 }, async ({ raiz }) => {
+    igual(!!raiz.querySelector('[data-tarjeta="QA-2"]'), false, "sin refrescar aún no se ve (suscripción sorda)");
+    await espera(80);
+    igual(!!raiz.querySelector('[data-tarjeta="QA-2"]'), true, "tras la relectura aparece");
+  });
+});
+
+prueba("foco 6: suscripción sorda → al volver a la ventana (focus) se actualiza", async () => {
+  await conTableroSordo({ refrescoMs: 0 }, async ({ raiz }) => {
+    await espera(40);
+    igual(!!raiz.querySelector('[data-tarjeta="QA-2"]'), false, "sin avisos no se ve");
+    window.dispatchEvent(new Event("focus"));
+    await espera(40);
+    igual(!!raiz.querySelector('[data-tarjeta="QA-2"]'), true, "tras el foco aparece");
+  });
+});
