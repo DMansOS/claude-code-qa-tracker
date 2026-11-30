@@ -45,8 +45,8 @@
 .qa .nueva { background: var(--tq); border-color: var(--tq); color: #0A2540; font-weight: 600; }
 .qa .nueva:hover { background: #26d0c1; }
 
-.qa .chips { display: flex; gap: 6px; padding: 4px var(--gutter) 16px; flex-wrap: wrap; background: var(--franja); border-bottom: 1px solid var(--franja-linea); }
-.qa .chip { padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--franja-linea); font-size: 12.5px; color: #E6EEF7; cursor: pointer; }
+.qa .chips { display: flex; gap: 6px; padding: 10px var(--gutter); flex-wrap: wrap; align-items: center; background: var(--franja); border-bottom: 1px solid var(--franja-linea); }
+.qa .chip { display: inline-flex; align-items: center; justify-content: center; line-height: 1; height: 28px; box-sizing: border-box; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--franja-linea); font-size: 12.5px; color: #E6EEF7; cursor: pointer; }
 .qa .chip:hover { background: rgba(255,255,255,.15); }
 .qa .chip.on { background: var(--tq); color: #0A2540; border-color: var(--tq); font-weight: 600; }
 .qa .chip i { font-style: normal; font-weight: 700; margin-left: 6px; opacity: .8; }
@@ -66,6 +66,10 @@
 /* Contadores */
 .qa .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 20px var(--gutter) 4px; }
 .qa .kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; box-shadow: var(--sombra); }
+.qa button.kpi { font: inherit; text-align: left; cursor: pointer; color: inherit; transition: border-color .12s, box-shadow .12s; }
+.qa button.kpi:hover { border-color: var(--tq); }
+.qa button.kpi.on { border-color: var(--tq); box-shadow: 0 0 0 2px var(--tq); }
+.qa .cols.una { grid-template-columns: minmax(0, 1fr); }
 .qa .kpi .n { font-size: 28px; line-height: 1.1; font-weight: 700; color: var(--titulo); font-variant-numeric: tabular-nums; }
 .qa .kpi .l { font-size: 12.5px; color: var(--tx2); margin-top: 4px; display: flex; align-items: center; gap: 7px; }
 .qa .kpi .l::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--k4); flex: none; }

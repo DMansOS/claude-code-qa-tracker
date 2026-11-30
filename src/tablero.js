@@ -16,7 +16,7 @@ var Tablero = (function () {
     desarrollo: [["descripcion", "Descripción", "textarea"], ["partes", "Partes (una por línea)", "textarea"], ["referencia", "Referencia (wiki o plan)", "input"]]
   };
   const LIMITE_POR_COMENZAR = 5;
-  const VERSION = "v9";   // = número de versión publicada del artefacto; subirlo en cada publicación
+  const VERSION = "v10";  // = número de versión publicada del artefacto; subirlo en cada publicación
 
   function h(tag, attrs, hijos) {
     const e = document.createElement(tag);
@@ -46,7 +46,7 @@ var Tablero = (function () {
 
     let pestana = "tarjetas", versiones = null, busquedaV = "", cancelarV = null;
     let tarjetas = null, ultima = null, desdeCache = false, hayError = false, tardio = false;
-    let proyecto = null, masPorComenzar = false, listasAbierto = false, busqueda = "";
+    let filtroSeccion = null, proyecto = null, masPorComenzar = false, listasAbierto = false, busqueda = "";
     function norm(s) { return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
     function textoTarjeta(t) {
       const ev = t.eventos ? Object.keys(t.eventos).map(function (k) { return t.eventos[k] && t.eventos[k].nota; }) : [];
@@ -433,7 +433,10 @@ var Tablero = (function () {
           }
           hijos.push(h("div", { class: "buscador" }, barra));
           hijos.push(h("div", { class: "kpis" }, KPIS.map(function (k) {
-            return h("div", { class: "kpi " + k[1], "data-kpi": k[0] }, [h("div", { class: "n" }, String(g.contadores[k[0]])), h("div", { class: "l" }, k[2])]);
+            return on(h("button", { type: "button", class: "kpi " + k[1] + (filtroSeccion === k[0] ? " on" : ""), "data-kpi": k[0], "aria-pressed": filtroSeccion === k[0] ? "true" : "false" },
+              [h("div", { class: "n" }, String(g.contadores[k[0]])), h("div", { class: "l" }, k[2])]), "click", function () {
+              filtroSeccion = filtroSeccion === k[0] ? null : k[0]; render();
+            });
           })));
 
           const izq = h("div", {}, [
@@ -458,7 +461,13 @@ var Tablero = (function () {
           if (listasAbierto) listas.setAttribute("open", "");
           on(listas, "toggle", function () { listasAbierto = listas.open; });
           const der = h("div", {}, [seccion("en_curso", g, enCurso, g.en_curso.length), secPorComenzar, h("section", { "data-seccion": "listas" }, [listas])]);
-          hijos.push(h("div", { class: "cols" }, [izq, der]));
+          if (filtroSeccion) {
+            const unica = { te_toca: izq.children[0], para_corregir: izq.children[1], en_curso: der.children[0] }[filtroSeccion];
+            if (filtroSeccion === "por_comenzar") {
+              const todas = seccion("por_comenzar", g, g.por_comenzar.map(function (t) { return filaCompacta(t, ""); }), g.por_comenzar.length);
+              hijos.push(h("div", { class: "cols una" }, [todas]));
+            } else hijos.push(h("div", { class: "cols una" }, [unica]));
+          } else hijos.push(h("div", { class: "cols" }, [izq, der]));
         }
       }
 
