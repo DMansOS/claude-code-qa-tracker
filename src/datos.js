@@ -22,6 +22,18 @@ var Datos = (function () {
       }, alError);
     }
 
+    function escucharVersiones(alCambiar, alError) {
+      return db.collection("versiones").onSnapshot(function (snap) {
+        const lista = [];
+        snap.docs.forEach(function (d) {
+          const data = d.data();
+          if (!data || !data.software) return;
+          lista.push(Object.assign({ id: d.id }, data));
+        });
+        alCambiar(lista);
+      }, alError);
+    }
+
     // Lectura única: sirve para comprobar que la suscripción en vivo no se quedó dormida.
     function leer() {
       return db.collection("tarjetas").get().then(aLista);
@@ -86,7 +98,7 @@ var Datos = (function () {
       throw new Error("Otra alta en curso, intenta de nuevo");
     }
 
-    return { escuchar, leer, aplicar, alta };
+    return { escuchar, escucharVersiones, leer, aplicar, alta };
   }
   return { crear };
 })();

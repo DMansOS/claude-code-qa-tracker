@@ -13,7 +13,7 @@ IMAGENES_DIR = os.path.join(RAIZ, "assets")
 SALIDA = os.path.join(RAIZ, "dist", "sie7e-qa-tracker.html")
 PUBLICAR = os.path.join(RAIZ, "dist", "publicar.html")
 
-PIEZAS_JS = {"LOGICA": "logica.js", "DATOS": "datos.js", "TABLERO": "tablero.js", "ICONO": "icono.js"}
+PIEZAS_JS = {"LOGICA": "logica.js", "DATOS": "datos.js", "VERSIONES": "versiones.js", "TABLERO": "tablero.js", "ICONO": "icono.js"}
 IMAGENES = {"POWERED": "powered.png", "POWERED_B": "powered-b.png"}
 
 

@@ -16,7 +16,7 @@ var Tablero = (function () {
     desarrollo: [["descripcion", "Descripción", "textarea"], ["partes", "Partes (una por línea)", "textarea"], ["referencia", "Referencia (wiki o plan)", "input"]]
   };
   const LIMITE_POR_COMENZAR = 5;
-  const VERSION = "v8";   // = número de versión publicada del artefacto; subirlo en cada publicación
+  const VERSION = "v9";   // = número de versión publicada del artefacto; subirlo en cada publicación
 
   function h(tag, attrs, hijos) {
     const e = document.createElement(tag);
@@ -44,9 +44,9 @@ var Tablero = (function () {
       return navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error("sin portapapeles"));
     };
 
+    let pestana = "tarjetas", versiones = null, busquedaV = "", cancelarV = null;
     let tarjetas = null, ultima = null, desdeCache = false, hayError = false, tardio = false;
-    let proyecto = null, masPorComenzar = false, listasAbierto = false;
-    let busqueda = "";
+    let proyecto = null, masPorComenzar = false, listasAbierto = false, busqueda = "";
     function norm(s) { return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
     function textoTarjeta(t) {
       const ev = t.eventos ? Object.keys(t.eventos).map(function (k) { return t.eventos[k] && t.eventos[k].nota; }) : [];
@@ -343,6 +343,47 @@ var Tablero = (function () {
       ]);
     }
 
+    function barraPestanas() {
+      return h("div", { class: "tabs" }, [["tarjetas", "Tarjetas"], ["versiones", "Versiones"]].map(function (p) {
+        return on(h("button", { type: "button", class: "tab" + (pestana === p[0] ? " on" : ""), "data-pestana": p[0] }, p[1]), "click", function () { pestana = p[0]; render(); });
+      }));
+    }
+    function fechaCorta(iso) {
+      const d = new Date(iso);
+      return isNaN(d) ? "—" : d.toLocaleDateString("es");
+    }
+    function vistaVersiones() {
+      const caja = h("div", { class: "vlista" });
+      const campo = h("input", { type: "search", class: "buscar", "data-foco": "buscarV", placeholder: "Buscar software, versión o nota…", "aria-label": "Buscar versiones", autocomplete: "off" });
+      campo.value = busquedaV;
+      on(campo, "input", function () { busquedaV = campo.value; render(); });
+      on(campo, "keydown", function (ev) { if (ev.key === "Escape" && busquedaV) { busquedaV = ""; render(); } });
+      const barra = [campo];
+      if (busquedaV.trim()) barra.push(on(h("button", { type: "button", class: "limpiar" }, "Limpiar"), "click", function () { busquedaV = ""; render(); }));
+      const buscador = h("div", { class: "buscador", style: "padding-left:0;padding-right:0;padding-top:0;padding-bottom:12px" }, barra);
+      caja.appendChild(buscador);
+      if (versiones === null) { caja.appendChild(h("div", { class: "vacio" }, "Cargando versiones…")); return caja; }
+      if (!versiones.length) { caja.appendChild(h("div", { class: "vacio grande", style: "margin-left:0;margin-right:0" }, "Aún no hay versiones registradas.")); return caja; }
+      const filas = Versiones.preparar(versiones, busquedaV);
+      if (!filas.length) { caja.appendChild(h("div", { class: "vacio grande", style: "margin-left:0;margin-right:0" }, "Sin resultados")); return caja; }
+      filas.forEach(function (f) {
+        const a = f.actual;
+        const det = h("details", { "data-software": f.id }, [
+          h("summary", {}, h("span", { class: "vrow" }, [
+            h("span", {}, [f.software, h("b", {}, a ? String(a.version) : "sin versión")]),
+            h("span", { class: "rm" }, a ? fechaCorta(a.fecha) : "")
+          ]))
+        ]);
+        const hist = h("div", { class: "vhist" }, f.historial.map(function (x) {
+          return h("div", { class: "row" }, [h("span", { class: "rt" }, [h("strong", {}, String(x.version)), x.nota ? " · " + x.nota : ""]), h("span", { class: "rm" }, fechaCorta(x.fecha))]);
+        }));
+        if (!f.historial.length) hist.appendChild(h("div", { class: "vacio" }, "Sin historial."));
+        det.appendChild(hist);
+        caja.appendChild(det);
+      });
+      return caja;
+    }
+
     function render() {
       if (detenido) return;
       const act = document.activeElement;
@@ -352,8 +393,11 @@ var Tablero = (function () {
       raiz.classList.toggle("oscuro", oscuro);
       const hijos = [encabezado()];
       let proyectos = [];
+      hijos.push(barraPestanas());
 
-      if (tarjetas === null) {
+      if (pestana === "versiones") {
+        hijos.push(vistaVersiones());
+      } else if (tarjetas === null) {
         hijos.push(tardio || hayError
           ? h("div", { class: "aviso", role: "alert" }, "No se pudo conectar; lo que ves puede estar desactualizado.")
           : h("div", { class: "aviso" }, "Cargando tarjetas…"));
@@ -429,6 +473,12 @@ var Tablero = (function () {
     }
 
     // ---------- arranque ----------
+    function suscribirV() {
+      if (typeof datos.escucharVersiones !== "function") return;
+      cancelarV = datos.escucharVersiones(function (lista) { versiones = lista; render(); }, function () {
+        tras(8000, function () { if (typeof cancelarV === "function") cancelarV(); suscribirV(); });
+      });
+    }
     function suscribir() {
       cancelar = datos.escuchar(function (lista, meta) {
         tarjetas = lista; ultima = ahora(); hayError = false; tardio = false;
@@ -469,6 +519,7 @@ var Tablero = (function () {
     if (refrescoMs > 0) tras(refrescoMs, latido);
 
     suscribir();
+    suscribirV();
     if (plazoMs > 0) tras(plazoMs, function () { if (tarjetas === null) { tardio = true; render(); } });
     render();
 
@@ -479,6 +530,7 @@ var Tablero = (function () {
         window.removeEventListener("focus", alVolver);
         window.removeEventListener("online", alVolver);
         if (typeof cancelar === "function") cancelar();
+        if (typeof cancelarV === "function") cancelarV();
         temporizadores.forEach(clearTimeout);
         temporizadores.clear();
         raiz.textContent = "";
