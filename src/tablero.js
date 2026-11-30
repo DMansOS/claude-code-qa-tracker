@@ -16,7 +16,7 @@ var Tablero = (function () {
     desarrollo: [["descripcion", "Descripción", "textarea"], ["partes", "Partes (una por línea)", "textarea"], ["referencia", "Referencia (wiki o plan)", "input"]]
   };
   const LIMITE_POR_COMENZAR = 5;
-  const VERSION = "v6";   // = número de versión publicada del artefacto; subirlo en cada publicación
+  const VERSION = "v8";   // = número de versión publicada del artefacto; subirlo en cada publicación
 
   function h(tag, attrs, hijos) {
     const e = document.createElement(tag);
@@ -46,6 +46,59 @@ var Tablero = (function () {
 
     let tarjetas = null, ultima = null, desdeCache = false, hayError = false, tardio = false;
     let proyecto = null, masPorComenzar = false, listasAbierto = false;
+    let busqueda = "";
+    function norm(s) { return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+    function textoTarjeta(t) {
+      const ev = t.eventos ? Object.keys(t.eventos).map(function (k) { return t.eventos[k] && t.eventos[k].nota; }) : [];
+      const hist = Array.isArray(t.historial) ? t.historial.map(function (x) { return x && x.nota; }) : [];
+      return norm([t.id, t.titulo, t.proyecto, t.tipo, t.estado, t.origen, JSON.stringify(t.detalle || {}), JSON.stringify(t.correccion || ""), ev.join(" "), hist.join(" ")].join(" "));
+    }
+    // Marca las palabras buscadas en el texto de las tarjetas ya pintadas (no toca encabezado, chips, buscador ni campos).
+    function resaltar() {
+      const palabras = norm(busqueda).trim().split(/\s+/).filter(Boolean);
+      if (!palabras.length) return;
+      const zonas = raiz.querySelectorAll(".cols, .formulario");
+      const nodos = [];
+      zonas.forEach(function (z) {
+        const rec = document.createTreeWalker(z, NodeFilter.SHOW_TEXT, null);
+        let n;
+        while ((n = rec.nextNode())) {
+          const p = n.parentNode;
+          if (p && !/^(TEXTAREA|INPUT|SELECT|MARK|SCRIPT|STYLE)$/.test(p.nodeName) && n.nodeValue.trim()) nodos.push(n);
+        }
+      });
+      nodos.forEach(function (n) {
+        const txt = n.nodeValue, nt = norm(txt);
+        if (nt.length !== txt.length) return;
+        const marcas = [];
+        palabras.forEach(function (w) {
+          let i = nt.indexOf(w);
+          while (i !== -1) { marcas.push([i, i + w.length]); i = nt.indexOf(w, i + w.length); }
+        });
+        if (!marcas.length) return;
+        marcas.sort(function (a, b) { return a[0] - b[0]; });
+        const uni = [marcas[0].slice()];
+        for (let k = 1; k < marcas.length; k++) {
+          const u = uni[uni.length - 1];
+          if (marcas[k][0] <= u[1]) u[1] = Math.max(u[1], marcas[k][1]); else uni.push(marcas[k].slice());
+        }
+        const frag = document.createDocumentFragment();
+        let pos = 0;
+        uni.forEach(function (r) {
+          if (r[0] > pos) frag.appendChild(document.createTextNode(txt.slice(pos, r[0])));
+          const m = document.createElement("mark"); m.textContent = txt.slice(r[0], r[1]); frag.appendChild(m);
+          pos = r[1];
+        });
+        if (pos < txt.length) frag.appendChild(document.createTextNode(txt.slice(pos)));
+        n.parentNode.replaceChild(frag, n);
+      });
+    }
+    function coincide(t) {
+      const q = norm(busqueda).trim();
+      if (!q) return true;
+      const base = textoTarjeta(t);
+      return q.split(/\s+/).every(function (w) { return base.indexOf(w) !== -1; });
+    }
     const abiertas = new Set(), copiadas = new Set(), errores = {};
     let nota = null;                 // {id, accion, texto, error}
     let form = { abierto: false, tipo: "probar", valores: {}, error: "" };
@@ -310,7 +363,8 @@ var Tablero = (function () {
         const todo = QA.agrupar(tarjetas, { ahora: ahora() });
         proyectos = todo.proyectos;
         if (proyecto && !proyectos.some(function (p) { return p.nombre === proyecto; })) proyecto = null;
-        const g = proyecto ? QA.agrupar(tarjetas, { ahora: ahora(), proyecto: proyecto }) : todo;
+        const vistas = busqueda.trim() ? tarjetas.filter(coincide) : tarjetas;
+        const g = (proyecto || busqueda.trim()) ? QA.agrupar(vistas, proyecto ? { ahora: ahora(), proyecto: proyecto } : { ahora: ahora() }) : todo;
 
         if (form.abierto) hijos.push(formulario(proyectos));
 
@@ -323,6 +377,17 @@ var Tablero = (function () {
             chips.push(on(h("button", { type: "button", class: "chip" + (proyecto === p.nombre ? " on" : ""), "data-proyecto": p.nombre }, [p.nombre, h("i", {}, String(p.total))]), "click", function () { proyecto = p.nombre; render(); }));
           });
           hijos.push(h("div", { class: "chips" }, chips));
+          const campo = h("input", { type: "search", class: "buscar", "data-foco": "buscar", placeholder: "Buscar: QA-12, título, proyecto, pasos, notas…", "aria-label": "Buscar tarjetas", autocomplete: "off" });
+          campo.value = busqueda;
+          on(campo, "input", function () { busqueda = campo.value; render(); });
+          on(campo, "keydown", function (ev) { if (ev.key === "Escape" && busqueda) { busqueda = ""; render(); } });
+          const barra = [campo];
+          if (busqueda.trim()) {
+            const n = vistas.filter(function (t) { return !proyecto || t.proyecto === proyecto; }).length;
+            barra.push(h("span", { class: "nres" }, n + (n === 1 ? " resultado" : " resultados")));
+            barra.push(on(h("button", { type: "button", class: "limpiar" }, "Limpiar"), "click", function () { busqueda = ""; render(); }));
+          }
+          hijos.push(h("div", { class: "buscador" }, barra));
           hijos.push(h("div", { class: "kpis" }, KPIS.map(function (k) {
             return h("div", { class: "kpi " + k[1], "data-kpi": k[0] }, [h("div", { class: "n" }, String(g.contadores[k[0]])), h("div", { class: "l" }, k[2])]);
           })));
@@ -355,6 +420,7 @@ var Tablero = (function () {
 
       raiz.textContent = "";
       hijos.forEach(function (x) { raiz.appendChild(x); });
+      resaltar();
 
       if (clave) {
         const el = raiz.querySelector('[data-foco="' + clave + '"]');
